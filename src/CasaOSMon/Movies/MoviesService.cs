@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace CasaOSMon.Movies;
 
-public sealed record Movie(string Title, string? PosterUrl, string? Year, double Rating);
+public sealed record Movie(string Title, string? PosterUrl, string? Year, double Rating, string? Overview = null);
 
 public sealed record MoviesSnapshot(IReadOnlyList<Movie> Movies, string? Error = null);
 
@@ -20,7 +20,8 @@ public sealed class MoviesService(
     ILogger<MoviesService> logger) : BackgroundService
 {
     public const string HttpClientName = "tmdb";
-    private const string PosterBase = "https://image.tmdb.org/t/p/w342";
+    // w500: o pôster aparece grande no carrossel.
+    private const string PosterBase = "https://image.tmdb.org/t/p/w500";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -87,7 +88,8 @@ public sealed class MoviesService(
         Title: i.Title ?? i.Name ?? "Sem título",
         PosterUrl: string.IsNullOrEmpty(i.PosterPath) ? null : PosterBase + i.PosterPath,
         Year: (i.ReleaseDate ?? i.FirstAirDate) is { Length: >= 4 } date ? date[..4] : null,
-        Rating: i.VoteAverage);
+        Rating: i.VoteAverage,
+        Overview: string.IsNullOrWhiteSpace(i.Overview) ? null : i.Overview.Trim());
 
     private void Set(MoviesSnapshot snapshot)
     {
@@ -99,13 +101,17 @@ public sealed class MoviesService(
     // os dois últimos testam o placeholder (sem pôster e pôster quebrado).
     private static readonly Movie[] Demo =
     [
-        new("Luz do Quintal", Color("3d6f9e"), "2024", 7.8),
-        new("Rodovia Azul", Color("8e4a63"), "2023", 6.9),
-        new("Café às Seis", Color("6b5b2e"), "2025", 8.2),
-        new("O Último Servidor", Color("2f6b55"), "2022", 5.4),
+        new("Luz do Quintal", Color("3d6f9e"), "2024", 7.8,
+            "Num verão sem fim, dois irmãos descobrem que a luz do quintal da avó só acende quando alguém mente."),
+        new("Rodovia Azul", Color("8e4a63"), "2023", 6.9,
+            "Uma motorista de aplicativo aceita uma corrida de 900 km e percebe, no meio da estrada, que o passageiro conhece o seu passado."),
+        new("Café às Seis", Color("6b5b2e"), "2025", 8.2,
+            "Todo dia, às seis da manhã, a mesma mesa da padaria recebe um bilhete diferente. A dona da padaria decide descobrir quem escreve."),
+        new("O Último Servidor", Color("2f6b55"), "2022", 5.4,
+            "Quando a última cópia da internet fica num servidor esquecido no porão, um técnico aposentado precisa mantê-lo ligado por mais uma noite."),
         new("Noite no Homelab", Color("4b3f7a"), "2021", 7.1),
-        new("Sem Pôster", null, "2020", 6.0),
-        new("Pôster Quebrado", "/demo-poster-inexistente.jpg", "2019", 4.3),
+        new("Sem Pôster", null, "2020", 6.0, "Um filme sem pôster, para testar o placeholder."),
+        new("Pôster Quebrado", "/demo-poster-inexistente.jpg", "2019", 4.3, "Um pôster que não carrega, para testar o placeholder."),
     ];
 
     private static string Color(string hex) =>
@@ -114,5 +120,6 @@ public sealed class MoviesService(
     private sealed record TmdbPage(List<TmdbItem>? Results, List<TmdbItem>? Items, string? StatusMessage);
 
     private sealed record TmdbItem(
-        string? Title, string? Name, string? PosterPath, string? ReleaseDate, string? FirstAirDate, double VoteAverage);
+        string? Title, string? Name, string? PosterPath, string? ReleaseDate, string? FirstAirDate, double VoteAverage,
+        string? Overview);
 }
