@@ -1,0 +1,48 @@
+@using System.Globalization
+
+@* Gráfico de linha simples em SVG, sem JavaScript. Escala de 0 a Max (ou até o maior valor, com AutoScale). *@
+<svg class="sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+    @if (Values.Count > 1)
+    {
+        <polygon points="@AreaPoints" class="sparkline-area" />
+        <polyline points="@LinePoints" class="sparkline-line" vector-effect="non-scaling-stroke" />
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+
+    /// <summary>Quantos pontos cabem na largura do gráfico.</summary>
+    [Parameter] public int Capacity { get; set; } = 100;
+
+    [Parameter] public double Max { get; set; } = 100;
+
+    /// <summary>Usa o maior valor da série como topo (para MB/s, ms etc.).</summary>
+    [Parameter] public bool AutoScale { get; set; }
+
+    private string LinePoints = "";
+    private string AreaPoints = "";
+
+    protected override void OnParametersSet()
+    {
+        var count = Values.Count;
+        if (count < 2) return;
+
+        var slots = Math.Max(Capacity, count) - 1;
+        var offset = slots - (count - 1);   // alinha os dados à direita
+        var points = new string[count];
+        var max = AutoScale ? Values.Max() : Max;
+        if (max <= 0) max = 1;
+
+        for (var i = 0; i < count; i++)
+        {
+            var x = (offset + i) * 100.0 / slots;
+            var y = 29 - Math.Clamp(Values[i] / max, 0, 1) * 28; // 1px de folga em cima e embaixo
+            points[i] = string.Create(CultureInfo.InvariantCulture, $"{x:0.##},{y:0.##}");
+        }
+
+        LinePoints = string.Join(' ', points);
+        var firstX = (offset * 100.0 / slots).ToString("0.##", CultureInfo.InvariantCulture);
+        AreaPoints = $"{firstX},30 {LinePoints} 100,30";
+    }
+}

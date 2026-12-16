@@ -1,0 +1,107 @@
+@using System.Globalization
+
+<article class="card containers-card @(Snapshot.Problems > 0 ? "level-crit" : "level-ok")">
+    <header class="nas-head">
+        <span class="nas-icon"><ContainerIcon /></span>
+        <div class="nas-name">
+            <span class="card-title">Containers</span>
+            <span class="nas-source">@Snapshot.Containers.Count no servidor</span>
+        </div>
+        <div class="ct-summary">
+            <span class="status status-ok"><span class="dot"></span>@Snapshot.Running rodando</span>
+            @if (Snapshot.Stopped > 0)
+            {
+                <span class="status status-idle"><span class="dot"></span>@Snapshot.Stopped @(Snapshot.Stopped == 1 ? "parado" : "parados")</span>
+            }
+            @if (Snapshot.Problems > 0)
+            {
+                <span class="status status-down"><span class="dot"></span>@Snapshot.Problems com problema</span>
+            }
+        </div>
+    </header>
+
+    @if (Snapshot.Error is not null)
+    {
+        <p class="card-error">@Snapshot.Error</p>
+    }
+    else
+    {
+        <ul class="ct-list">
+            @foreach (var c in Snapshot.Containers)
+            {
+                <li class="ct-row @RowClass(c)" @key="c.Id">
+                    <span class="ct-dot" title="@c.DockerStatus"></span>
+                    <div class="ct-name">
+                        <strong>@c.Name</strong>
+                        <span class="ct-image" title="@c.Image">@c.Image</span>
+                    </div>
+                    <div class="ct-state">
+                        <span>@StateText(c)</span>
+                        @if (HealthText(c) is { } health)
+                        {
+                            <span class="pill @HealthClass(c)">@health</span>
+                        }
+                        @if (c.RestartCount > 0)
+                        {
+                            <span class="pill pill-warn" title="Reinícios automáticos desde que foi criado">↻ @c.RestartCount</span>
+                        }
+                    </div>
+                    <div class="ct-num">
+                        <span class="ct-label">CPU</span>
+                        <span>@(c.CpuPercent is { } cpu ? cpu.ToString(cpu < 10 ? "0.0" : "0") + "%" : "—")</span>
+                    </div>
+                    <div class="ct-num">
+                        <span class="ct-label">RAM</span>
+                        <span>@(c.MemoryBytes is { } mem ? Format.Bytes(mem) : "—")</span>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ContainersSnapshot Snapshot { get; set; } = default!;
+
+    private DateTimeOffset Now => Snapshot.Timestamp;
+
+    private static string RowClass(ContainerInfo c) => c.Group switch
+    {
+        ContainerGroup.Problem => "ct-problem",
+        ContainerGroup.Running when c.Health == ContainerHealth.Starting || c.State == "paused" => "ct-warn",
+        ContainerGroup.Running => "ct-ok",
+        _ => "ct-idle",
+    };
+
+    private string StateText(ContainerInfo c) => c.State switch
+    {
+        "running" when c.StartedAt is { } s => $"Ligado há {Format.Duration(Now - s)}",
+        "running" => "Ligado",
+        "restarting" => "Reiniciando sem parar",
+        "paused" => "Pausado",
+        "created" => "Criado, nunca iniciado",
+        "dead" => "Travado (dead)",
+        "exited" when c.OomKilled => $"Parou por falta de memória{Ago(c)}",
+        "exited" when c.Group == ContainerGroup.Problem => $"Parou com erro (código {c.ExitCode}){Ago(c)}",
+        "exited" => $"Parado{Ago(c)}",
+        _ => c.DockerStatus,
+    };
+
+    private string Ago(ContainerInfo c) =>
+        c.FinishedAt is { } f ? $" há {Format.Duration(Now - f)}" : "";
+
+    private static string? HealthText(ContainerInfo c) => c.Health switch
+    {
+        ContainerHealth.Healthy => "saudável",
+        ContainerHealth.Unhealthy => "não saudável",
+        ContainerHealth.Starting => "verificando",
+        _ => null,
+    };
+
+    private static string HealthClass(ContainerInfo c) => c.Health switch
+    {
+        ContainerHealth.Healthy => "pill-ok",
+        ContainerHealth.Unhealthy => "pill-crit",
+        _ => "pill-warn",
+    };
+}

@@ -1,0 +1,197 @@
+@using CasaOSMon.Spotify
+@implements IDisposable
+@inject ISpotifyPlayer Spotify
+
+<article class="card spotify-card">
+    <header class="spotify-head">
+        <span class="spotify-icon">
+            @* Ícone próprio (nota musical), não o logotipo do Spotify *@
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l11-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="17" cy="16" r="3" />
+            </svg>
+        </span>
+        <span class="card-title">Spotify</span>
+        @if (State.Status == SpotifyStatus.Connected)
+        {
+            <button class="link-button" @onclick="Spotify.LogoutAsync" title="Desconectar a conta do Spotify deste painel">Sair</button>
+        }
+    </header>
+
+    @switch (State.Status)
+    {
+        case SpotifyStatus.NotConfigured:
+            <p class="card-detail">
+                Falta o <strong>Client ID</strong> do Spotify. Crie um app em developer.spotify.com,
+                coloque o ID em <code>SPOTIFY_CLIENT_ID</code> no arquivo <code>.env</code> e faça o deploy.
+                O passo a passo está no README.
+            </p>
+            break;
+
+        case SpotifyStatus.LoggedOut:
+            <p class="card-detail">Conecte uma conta para ver a música atual e controlar o player.</p>
+            <button class="btn btn-spotify" @onclick="StartLogin">Entrar com Spotify</button>
+            break;
+
+        case SpotifyStatus.WaitingForCode:
+            <ol class="login-steps">
+                <li>
+                    <a href="@State.LoginUrl" target="_blank" rel="noopener noreferrer" class="btn btn-spotify">Abrir o login do Spotify ↗</a>
+                </li>
+                <li>
+                    Autorize. O navegador vai abrir uma página de <strong>erro de conexão</strong>: é o esperado.
+                </li>
+                <li>
+                    Copie o endereço inteiro dessa página (começa com <code>@Spotify.RedirectUri?code=</code>) e cole aqui:
+                    <form class="paste-form" @onsubmit="FinishLogin">
+                        <input type="text" placeholder="@($"{Spotify.RedirectUri}?code=…")" @bind="_pasted" @bind:event="oninput"
+                               autocomplete="off" spellcheck="false" aria-label="Endereço copiado do navegador" />
+                        <button class="btn btn-spotify" type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(_pasted))">
+                            @(_busy ? "Conectando…" : "Conectar")
+                        </button>
+                    </form>
+                </li>
+            </ol>
+            <div class="login-actions">
+                <button class="link-button" @onclick="StartLogin">Gerar novo link</button>
+                <button class="link-button" @onclick="Spotify.CancelLogin">Cancelar</button>
+            </div>
+            break;
+
+        case SpotifyStatus.Connected when State.Playback?.Track is { } track:
+            var pb = State.Playback!;
+            var progress = pb.CurrentProgressMs(DateTimeOffset.Now);
+            @* Estreito: capa pequena ao lado do título, barra e botões embaixo.
+               Largo (CSS @container): capa grande à esquerda e todo o resto em uma coluna à direita. *@
+            <div class="now-playing">
+                @if (track.ImageUrl is not null)
+                {
+                    <img class="cover" src="@track.ImageUrl" alt="Capa de @track.Album" />
+                }
+                else
+                {
+                    <div class="cover cover-empty" aria-hidden="true">♪</div>
+                }
+                <div class="np-main">
+                <div class="track">
+                    @if (track.Url is not null)
+                    {
+                        <a class="track-title" href="@track.Url" target="_blank" rel="noopener noreferrer" title="@track.Title">@track.Title</a>
+                    }
+                    else
+                    {
+                        <span class="track-title" title="@track.Title">@track.Title</span>
+                    }
+                    <span class="track-artist" title="@track.Artists">@track.Artists</span>
+                    @if (pb.DeviceName is not null)
+                    {
+                        <span class="track-device">@(pb.IsPlaying ? "Tocando" : "Pausado") em @pb.DeviceName</span>
+                    }
+                </div>
+
+            <div class="progress">
+                <div class="bar"><div class="bar-fill" style="width: @Percent(progress, track.DurationMs)"></div></div>
+                <div class="progress-times"><span>@Time(progress)</span><span>@Time(track.DurationMs)</span></div>
+            </div>
+
+            <div class="controls">
+                <button class="ctrl" title="Anterior" @onclick="Spotify.PreviousAsync" disabled="@(!pb.Can("skipping_prev"))">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+                </button>
+                <button class="ctrl ctrl-main" title="@(pb.IsPlaying ? "Pausar" : "Tocar")" @onclick="Spotify.TogglePlayAsync"
+                        disabled="@(!pb.Can(pb.IsPlaying ? "pausing" : "resuming"))">
+                    @if (pb.IsPlaying)
+                    {
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+                    }
+                    else
+                    {
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                    }
+                </button>
+                <button class="ctrl" title="Próxima" @onclick="Spotify.NextAsync" disabled="@(!pb.Can("skipping_next"))">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+                </button>
+            </div>
+                </div>
+            </div>
+            break;
+
+        case SpotifyStatus.Connected when State.Problem is { } problem:
+            <p class="card-error">@problem</p>
+            break;
+
+        case SpotifyStatus.Connected:
+            <p class="card-detail">
+                Nada tocando agora. Abra o Spotify no celular, PC ou caixa de som e toque algo: aparece aqui em segundos.
+            </p>
+            break;
+    }
+
+    @if (State.VisibleMessage(DateTimeOffset.Now) is { } message)
+    {
+        <p class="card-error">@message</p>
+    }
+
+    @if (State.Status == SpotifyStatus.Connected && State.UserName is not null)
+    {
+        <p class="spotify-user">Conta: @State.UserName</p>
+    }
+</article>
+
+@code {
+    private string _pasted = "";
+    private bool _busy;
+    private Timer? _ticker;
+
+    private SpotifyState State => Spotify.State;
+
+    protected override void OnInitialized()
+    {
+        Spotify.Changed += OnChanged;
+        // Avança o tempo da música a cada segundo entre uma leitura e outra do Spotify.
+        _ticker = new Timer(_ =>
+        {
+            if (State.Playback?.IsPlaying == true || State.Message is not null)
+                _ = InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void StartLogin()
+    {
+        _pasted = "";
+        Spotify.BeginLogin();
+    }
+
+    private async Task FinishLogin()
+    {
+        _busy = true;
+        try
+        {
+            if (await Spotify.CompleteLoginAsync(_pasted)) _pasted = "";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Time(int ms)
+    {
+        var t = TimeSpan.FromMilliseconds(ms);
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+    }
+
+    private static string Percent(int part, int total) =>
+        total <= 0 ? "0%" : (Math.Clamp(part * 100.0 / total, 0, 100)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    public void Dispose()
+    {
+        Spotify.Changed -= OnChanged;
+        _ticker?.Dispose();
+    }
+}

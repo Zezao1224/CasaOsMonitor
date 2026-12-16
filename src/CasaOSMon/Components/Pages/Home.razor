@@ -1,0 +1,144 @@
+﻿@page "/"
+@implements IDisposable
+@inject MetricsStore Store
+@inject Microsoft.Extensions.Options.IOptions<MonitorOptions> Options
+
+<PageTitle>@Options.Value.DisplayName · Monitor</PageTitle>
+
+<header class="topbar">
+    <div>
+        <h1>@Options.Value.DisplayName</h1>
+        @if (_snap is not null)
+        {
+            <p class="subtitle">
+                Ligado há <strong>@Format.Duration(_snap.Uptime)</strong>
+                · atualizado às @_snap.Timestamp.ToString("HH:mm:ss")
+            </p>
+        }
+    </div>
+    <div class="topbar-actions">
+        @if (_snap?.Simulated == true)
+        {
+            <span class="badge">Dados simulados</span>
+        }
+        @* Sem @onclick: quem trata é o layout.js (data-layout-action), tudo no navegador. *@
+        <button type="button" class="layout-btn layout-only-editing" data-layout-action="reset"
+                title="Volta a ordem e os tamanhos originais">Restaurar padrão</button>
+        <button type="button" class="layout-btn" data-layout-action="toggle">
+            <span class="layout-only-idle">Editar layout</span>
+            <span class="layout-only-editing">Concluir</span>
+        </button>
+    </div>
+</header>
+<p class="layout-hint layout-only-editing">
+    Arraste um widget para mudar o lugar. Puxe o canto inferior direito para mudar o tamanho.
+    Fica salvo neste navegador.
+</p>
+
+@if (_snap is null)
+{
+    <p class="muted">Aguardando a primeira leitura…</p>
+}
+else
+{
+    @* Cada widget fica num .widget com um id fixo (data-widget). layout.js usa esse id para guardar,
+       no navegador, a ordem e o tamanho escolhidos no modo "Editar layout".
+       data-full = ocupa a linha inteira por padrão; data-fill-row = ocupa o resto da linha. *@
+    <section class="grid" data-layout>
+        <div class="widget" data-widget="cpu" data-full>
+            <CpuCard Snap="_snap"
+                     TotalHistory="_cpuHistory"
+                     CoresHistory="_coresHistory"
+                     HistoryCapacity="Store.Capacity" />
+        </div>
+
+        <div class="widget" data-widget="mem">
+            <MetricCard Title="Memória"
+                        Percent="_snap.MemPercent"
+                        Detail="@($"{Format.Bytes(_snap.MemUsedBytes)} de {Format.Bytes(_snap.MemTotalBytes)}")"
+                        History="_memHistory"
+                        HistoryCapacity="Store.Capacity" />
+        </div>
+
+        @if (_snap.SwapTotalBytes > 0)
+        {
+            <div class="widget" data-widget="swap">
+                <MetricCard Title="Swap"
+                            Percent="_snap.SwapPercent"
+                            Detail="@($"{Format.Bytes(_snap.SwapUsedBytes)} de {Format.Bytes(_snap.SwapTotalBytes)}")"
+                            WarnAt="50" CriticalAt="80" />
+            </div>
+        }
+
+        @foreach (var disk in _snap.Disks)
+        {
+            <div class="widget" data-widget="@($"disk:{disk.Path}")" @key="disk.Path">
+                <MetricCard Title="@($"Disco · {disk.Label}")"
+                            Percent="disk.Percent"
+                            Error="@disk.Error"
+                            Detail="@($"{Format.Bytes(disk.UsedBytes)} de {Format.Bytes(disk.TotalBytes)} · {Format.Bytes(disk.FreeBytes)} livres")"
+                            WarnAt="80" CriticalAt="90" />
+            </div>
+        }
+
+        <div class="widget" data-widget="spotify" data-fill-row>
+            <SpotifyCard />
+        </div>
+
+        @if (_nas is not null)
+        {
+            <div class="widget" data-widget="nas" data-full>
+                <NasCard Nas="_nas" Throughput="_nasThroughput" HistoryCapacity="Store.Capacity" />
+            </div>
+        }
+
+        @if (Store.Containers is { } containers)
+        {
+            <div class="widget" data-widget="containers" data-full>
+                <ContainersPanel Snapshot="containers" />
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private SystemSnapshot? _snap;
+    private NasSnapshot? _nas;
+    private IReadOnlyList<double> _cpuHistory = [];
+    private IReadOnlyList<double> _memHistory = [];
+    private IReadOnlyDictionary<int, double[]> _coresHistory = new Dictionary<int, double[]>();
+    private IReadOnlyList<double> _nasThroughput = [];
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        Store.Changed += OnChanged;
+    }
+
+    private void OnChanged() =>
+        _ = InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        });
+
+    private void Refresh()
+    {
+        var history = Store.GetHistory();
+        _snap = history.Count > 0 ? history[^1] : null;
+        _cpuHistory = history.Select(s => s.CpuPercent).ToArray();
+        _memHistory = history.Select(s => s.MemPercent).ToArray();
+        _coresHistory = history
+            .SelectMany(s => s.Cores)
+            .GroupBy(c => c.Index)
+            .ToDictionary(g => g.Key, g => g.Select(c => c.Percent).ToArray());
+
+        _nas = Store.LatestNas;
+        _nasThroughput = Store.GetNasHistory()
+            .Where(n => n.ThroughputBytesPerSec is not null)
+            .Select(n => n.ThroughputBytesPerSec!.Value)
+            .ToArray();
+    }
+
+    public void Dispose() => Store.Changed -= OnChanged;
+}

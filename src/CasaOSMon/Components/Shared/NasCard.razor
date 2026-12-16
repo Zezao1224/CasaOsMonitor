@@ -1,0 +1,83 @@
+@using System.Globalization
+
+<article class="card nas-card @Level">
+    <header class="nas-head">
+        <span class="nas-icon"><NasIcon /></span>
+        <div class="nas-name">
+            <span class="card-title">@Nas.Label</span>
+            @if (Nas.Source is not null)
+            {
+                <span class="nas-source" title="@Nas.Source">
+                    @(Nas.FsType?.ToUpperInvariant()) · @Nas.Source
+                </span>
+            }
+        </div>
+        <span class="status @StatusClass"><span class="dot"></span>@StatusText</span>
+    </header>
+
+    @if (Nas.State != NasState.Online)
+    {
+        <p class="card-error">@Nas.Message</p>
+    }
+    else
+    {
+        <div class="nas-body">
+            <div class="nas-capacity">
+                <div class="nas-total">
+                    <span class="card-value">@Format.Bytes(Nas.TotalBytes)</span>
+                    <span class="muted">no total</span>
+                </div>
+                <div class="bar" role="progressbar" aria-valuenow="@((int)Nas.Percent)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="bar-fill" style="width: @Nas.Percent.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                </div>
+                <p class="card-detail">
+                    @Format.Bytes(Nas.UsedBytes) usados (@Nas.Percent.ToString("0")%) · @Format.Bytes(Nas.FreeBytes) livres
+                </p>
+            </div>
+
+            <dl class="nas-stats">
+                <div><dt>Leitura</dt><dd>@Format.Rate(Nas.ReadBytesPerSec)</dd></div>
+                <div><dt>Escrita</dt><dd>@Format.Rate(Nas.WriteBytesPerSec)</dd></div>
+                <div><dt>Latência</dt><dd>@Format.Milliseconds(Nas.LatencyMs)</dd></div>
+            </dl>
+
+            <div class="nas-chart">
+                @if (Throughput.Count > 1)
+                {
+                    <Sparkline Values="Throughput" Capacity="HistoryCapacity" AutoScale="true" />
+                    <span class="nas-chart-label">Tráfego (leitura + escrita), pico @Format.Rate(Throughput.Max())</span>
+                }
+                else if (Nas.ThroughputBytesPerSec is null)
+                {
+                    <span class="nas-chart-label">Este tipo de montagem (@Nas.FsType) não informa o tráfego.</span>
+                }
+            </div>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public NasSnapshot Nas { get; set; } = default!;
+
+    /// <summary>Tráfego total (B/s) das últimas leituras, para o gráfico.</summary>
+    [Parameter] public IReadOnlyList<double> Throughput { get; set; } = [];
+    [Parameter] public int HistoryCapacity { get; set; } = 100;
+
+    private string Level => Nas.State switch
+    {
+        NasState.Online when Nas.Percent >= 90 => "level-crit",
+        NasState.Online when Nas.Percent >= 80 => "level-warn",
+        NasState.Online => "level-ok",
+        _ => "level-crit",
+    };
+
+    private string StatusClass => Nas.State == NasState.Online ? "status-ok" : "status-down";
+
+    private string StatusText => Nas.State switch
+    {
+        NasState.Online => "Online",
+        NasState.Unresponsive => "Sem resposta",
+        NasState.NotConfigured => "Não encontrado",
+        _ => "Erro",
+    };
+}

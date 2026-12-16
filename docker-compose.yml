@@ -1,0 +1,71 @@
+name: casaos-monitor
+
+services:
+  monitor:
+    build: .
+    image: casaos-monitor:latest
+    container_name: casaos-monitor
+    ports:
+      - "8090:8080"
+    environment:
+      TZ: America/Sao_Paulo
+      Monitor__DisplayName: CasaOS
+      Monitor__ProcPath: /host/proc
+      # A cada quantos segundos lê as métricas e atualiza a tela
+      Monitor__IntervalSeconds: 5
+      # Disco 0 ("Sistema", "/") vem do appsettings.json. Aqui adiciona o /DATA do CasaOS:
+      Monitor__Disks__1__Label: DATA
+      Monitor__Disks__1__Path: /host/data
+      # HD de 931 GB (sda1)
+      Monitor__Disks__2__Label: Storage1
+      Monitor__Disks__2__Path: /host/storage1
+      # NAS: card próprio com capacidade, tráfego e latência
+      Monitor__Nas__Label: ${NAS_LABEL:-NAS}
+      Monitor__Nas__Path: /host/nas
+      # Containers: lidos pelo proxy abaixo, nunca direto pelo docker.sock
+      Monitor__Docker__Url: http://docker-proxy:2375
+      # Spotify: Client ID do app criado em developer.spotify.com (vem do .env)
+      Monitor__Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
+      Monitor__Spotify__TokenFile: /app/data/spotify.json
+    depends_on:
+      - docker-proxy
+    networks:
+      - default
+      - docker-api
+    volumes:
+      # Somente leitura: o app só lê arquivos do host.
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /DATA:/host/data:ro
+      - /mnt/Storage1:/host/storage1:ro
+      # NAS_PATH vem do arquivo .env. "rslave" faz o container enxergar o NAS
+      # de novo se ele for remontado no servidor (queda de rede, reboot do NAS).
+      - ${NAS_PATH:?Defina NAS_PATH no arquivo .env (pasta do NAS no servidor)}:/host/nas:ro,rslave
+      # Mesmo fuso horário do servidor (a imagem pode não ter tzdata).
+      - /etc/localtime:/etc/localtime:ro
+      # Sessão do Spotify: sobrevive a deploys e reinícios
+      - monitor-data:/app/data
+    restart: unless-stopped
+
+  # Porteiro do Docker: só deixa passar consultas (GET) de containers.
+  # Qualquer comando que altera algo (criar, parar, exec...) é recusado (POST=0).
+  # Não publica porta: só o monitor, pela rede interna docker-api, consegue falar com ele.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: casaos-monitor-docker-proxy
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    restart: unless-stopped
+
+volumes:
+  monitor-data:
+
+networks:
+  # internal: sem saída para a internet nem para a rede da casa
+  docker-api:
+    internal: true

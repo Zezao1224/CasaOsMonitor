@@ -1,0 +1,46 @@
+@using System.Globalization
+
+<article class="card @Level">
+    <header class="card-header">
+        <span class="card-title">@Title</span>
+        @if (Error is null)
+        {
+            <span class="card-value">@Percent.ToString("0", CultureInfo.InvariantCulture)<small>%</small></span>
+        }
+    </header>
+
+    @if (Error is not null)
+    {
+        <p class="card-error">@Error</p>
+    }
+    else
+    {
+        <div class="bar" role="progressbar" aria-valuenow="@((int)Percent)" aria-valuemin="0" aria-valuemax="100">
+            <div class="bar-fill" style="width: @Percent.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+        </div>
+        <p class="card-detail">@Detail</p>
+
+        @if (History is not null)
+        {
+            <Sparkline Values="History" Capacity="HistoryCapacity" />
+        }
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public double Percent { get; set; }
+    [Parameter] public string? Detail { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public IReadOnlyList<double>? History { get; set; }
+    [Parameter] public int HistoryCapacity { get; set; } = 100;
+
+    [Parameter] public double WarnAt { get; set; } = 75;
+    [Parameter] public double CriticalAt { get; set; } = 90;
+
+    private string Level =>
+        Error is not null ? "level-error"
+        : Percent >= CriticalAt ? "level-crit"
+        : Percent >= WarnAt ? "level-warn"
+        : "level-ok";
+}

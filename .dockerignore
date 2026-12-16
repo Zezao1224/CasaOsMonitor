@@ -1,0 +1,3 @@
+# Só a pasta publish/ entra na imagem.
+*
+!publish/

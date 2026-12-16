@@ -1,0 +1,65 @@
+@using System.Globalization
+
+<article class="card cpu-card @LevelClass(Snap.CpuPercent)">
+    <header class="nas-head">
+        <span class="cpu-icon-wrap"><CpuVendorIcon Vendor="Snap.Cpu.Vendor" /></span>
+        <div class="nas-name">
+            <span class="card-title">CPU</span>
+            <span class="cpu-model" title="@Snap.Cpu.Model">@Snap.Cpu.Model</span>
+            <span class="nas-source">@CoresText</span>
+        </div>
+        <span class="card-value">@Snap.CpuPercent.ToString("0")<small>%</small></span>
+    </header>
+
+    <div class="cpu-body">
+        <div class="cpu-total">
+            <div class="bar" role="progressbar" aria-valuenow="@((int)Snap.CpuPercent)" aria-valuemin="0" aria-valuemax="100">
+                <div class="bar-fill" style="width: @Snap.CpuPercent.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+            </div>
+            <p class="card-detail">Carga @Snap.Load1.ToString("0.00") / @Snap.Load5.ToString("0.00") / @Snap.Load15.ToString("0.00") (1, 5 e 15 min)</p>
+            <Sparkline Values="TotalHistory" Capacity="HistoryCapacity" />
+        </div>
+
+        <ul class="core-grid">
+            @foreach (var core in Snap.Cores)
+            {
+                <li class="core @LevelClass(core.Percent)" @key="core.Index">
+                    <div class="core-head">
+                        <span class="core-name">@CoreLabel @core.Index</span>
+                        <span class="core-value">@core.Percent.ToString("0")%</span>
+                    </div>
+                    <Sparkline Values="CoreHistory(core.Index)" Capacity="CorePoints" />
+                    @if (core.Mhz is { } mhz)
+                    {
+                        <span class="core-freq">@((mhz / 1000).ToString("0.00")) GHz</span>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public SystemSnapshot Snap { get; set; } = default!;
+    [Parameter] public IReadOnlyList<double> TotalHistory { get; set; } = [];
+
+    /// <summary>Histórico por núcleo, indexado pelo número do núcleo (cpu0, cpu1...).</summary>
+    [Parameter] public IReadOnlyDictionary<int, double[]> CoresHistory { get; set; } = new Dictionary<int, double[]>();
+    [Parameter] public int HistoryCapacity { get; set; } = 100;
+
+    /// <summary>Mini-gráficos mostram só as últimas leituras (60 × 5 s = 5 min), para encher logo.</summary>
+    private const int CorePoints = 60;
+
+    private IReadOnlyList<double> CoreHistory(int index) =>
+        CoresHistory.TryGetValue(index, out var h) ? h[Math.Max(0, h.Length - CorePoints)..] : [];
+
+    // Com Hyper-Threading/SMT, cada "cpuN" do Linux é uma thread, não um núcleo físico.
+    private string CoreLabel => Snap.Cpu.HasSmt ? "Thread" : "Núcleo";
+
+    private string CoresText => Snap.Cpu.PhysicalCores is { } p && Snap.Cpu.HasSmt
+        ? $"{p} núcleos · {Snap.CpuCores} threads"
+        : $"{Snap.CpuCores} núcleos";
+
+    private static string LevelClass(double percent) =>
+        percent >= 90 ? "level-crit" : percent >= 75 ? "level-warn" : "level-ok";
+}
