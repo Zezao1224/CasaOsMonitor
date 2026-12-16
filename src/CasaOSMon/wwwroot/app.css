@@ -467,37 +467,91 @@ a.track-title:hover { text-decoration: underline; }
 }
 .movies-icon .icon { width: 18px; height: 18px; }
 
-/* Padrão: uma faixa que rola para o lado. Com altura fixa (redimensionado), vira grade que rola para baixo. */
-.movie-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0 0 .3rem;
+/* Carrossel: todos os slides na mesma célula da grade (a altura é a do maior), só o atual aparece.
+   O que entra vem do lado de --dir e o que sai vai para o lado oposto; pôster e texto andam
+   em velocidades diferentes, o que dá profundidade à troca. Só transform e opacity: roda na GPU. */
+.movies-card { container: movies / inline-size; --ease: cubic-bezier(.22, 1, .36, 1); }
+.carousel { display: grid; overflow: hidden; }
+.slide {
+    grid-area: 1 / 1;
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 120px;
-    gap: .75rem;
-    overflow-x: auto;
+    grid-template-columns: clamp(110px, 38%, 260px) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    visibility: hidden;
 }
-.widget-sized .movie-grid {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    overflow-x: visible;
+.slide.is-in, .slide.is-out { visibility: visible; }
+.slide.is-out { pointer-events: none; }
+
+.is-in .poster { animation: movie-poster-in 900ms var(--ease) both; }
+.is-in .slide-info { animation: movie-info-in 900ms var(--ease) 90ms both; }
+.is-out .poster { animation: movie-poster-out 600ms var(--ease) both; }
+.is-out .slide-info { animation: movie-info-out 500ms var(--ease) both; }
+
+@keyframes movie-poster-in {
+    from { opacity: 0; transform: translateX(calc(var(--dir) * 48px)) scale(.94); }
 }
-.movie { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+@keyframes movie-info-in {
+    from { opacity: 0; transform: translateX(calc(var(--dir) * 80px)); }
+}
+@keyframes movie-poster-out {
+    to { opacity: 0; transform: translateX(calc(var(--dir) * -48px)) scale(.94); }
+}
+@keyframes movie-info-out {
+    to { opacity: 0; transform: translateX(calc(var(--dir) * -80px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    @keyframes movie-poster-in { from { opacity: 0; } }
+    @keyframes movie-info-in { from { opacity: 0; } }
+    @keyframes movie-poster-out { to { opacity: 0; } }
+    @keyframes movie-info-out { to { opacity: 0; } }
+}
+
 .poster {
     position: relative;
     aspect-ratio: 2 / 3;
-    border-radius: 8px;
+    border-radius: 10px;
     overflow: hidden;
     background: var(--surface-2);
     display: grid;
     place-items: center;
-    font-size: 1.8rem;
-    margin-bottom: .25rem;
+    font-size: 2.4rem;
+    box-shadow: 0 10px 30px rgb(0 0 0 / .45);
 }
 .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.movie-title { font-size: .85rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.movie-meta { color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+
+.slide-info { display: flex; flex-direction: column; gap: .35rem; min-width: 0; padding-top: .25rem; }
+.slide-title { margin: 0; font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+.movie-meta { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.slide-overview {
+    margin: .5rem 0 0;
+    font-size: .9rem;
+    line-height: 1.55;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 9;
+    overflow: hidden;
+}
+@container movies (max-width: 420px) {
+    .slide { grid-template-columns: 40% minmax(0, 1fr); gap: .9rem; }
+    .slide-title { font-size: 1.05rem; }
+    .slide-overview { font-size: .8rem; -webkit-line-clamp: 6; }
+}
+
+.carousel-nav { display: flex; align-items: center; justify-content: center; gap: .75rem; }
+.carousel-count { min-width: 4.5ch; text-align: center; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+/* Tempo até a próxima troca automática. */
+.carousel-timer { height: 2px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.carousel-timer::after {
+    content: "";
+    display: block;
+    height: 100%;
+    background: var(--tmdb);
+    transform-origin: left;
+    animation: movie-timer var(--interval) linear both;
+}
+@keyframes movie-timer { from { transform: scaleX(0); } }
 .movies-credit { margin: 0; color: var(--muted); font-size: .65rem; opacity: .8; }
 
 /* Containers */

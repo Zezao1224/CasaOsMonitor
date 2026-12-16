@@ -28,33 +28,83 @@
     }
     else
     {
-        @* Faixa com rolagem lateral; se o card ganhar altura fixa (Editar layout), vira grade. *@
-        <ul class="movie-grid">
-            @foreach (var m in snap.Movies)
+        var count = snap.Movies.Count;
+        var current = Math.Min(_index, count - 1);
+
+        @* Todos os slides ficam empilhados na mesma célula; o CSS anima o que entra (is-in) e o que sai (is-out).
+           --dir diz o sentido: 1 = próximo (entra pela direita), -1 = anterior (entra pela esquerda). *@
+        <div class="carousel" style="--dir: @_dir">
+            @for (var i = 0; i < count; i++)
             {
-                <li class="movie" title="@m.Title">
+                var m = snap.Movies[i];
+                <div class="slide @(i == current ? "is-in" : i == _leaving ? "is-out" : "")" @key="i"
+                     aria-hidden="@(i != current)">
                     <div class="poster">
                         <span aria-hidden="true">🎬</span>
                         @if (m.PosterUrl is not null)
                         {
                             @* Pôster quebrado: some e aparece o placeholder que está atrás. *@
-                            <img src="@m.PosterUrl" alt="" loading="lazy" onerror="this.remove()" />
+                            <img src="@m.PosterUrl" alt="" onerror="this.remove()" />
                         }
                     </div>
-                    <span class="movie-title">@m.Title</span>
-                    <span class="movie-meta">@m.Year · ★ @m.Rating.ToString("0.0")</span>
-                </li>
+                    <div class="slide-info">
+                        <h3 class="slide-title">@m.Title</h3>
+                        <span class="movie-meta">@m.Year · ★ @m.Rating.ToString("0.0")</span>
+                        <p class="slide-overview">@(m.Overview ?? "Sem descrição.")</p>
+                    </div>
+                </div>
             }
-        </ul>
+        </div>
+
+        <div class="carousel-nav">
+            <button class="ctrl" title="Anterior" @onclick="() => Go(-1)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z" /></svg>
+            </button>
+            <span class="carousel-count">@(current + 1) / @count</span>
+            <button class="ctrl" title="Próximo" @onclick="() => Go(1)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 17.6 10 19l7-7-7-7-1.4 1.4 5.6 5.6z" /></svg>
+            </button>
+        </div>
+        @* Barra até a próxima troca automática; @key recria a barra a cada troca, reiniciando a animação. *@
+        <div class="carousel-timer" @key="_ticks" style="--interval: @(Interval.TotalSeconds)s"></div>
     }
 
     <p class="movies-credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 </article>
 
 @code {
-    protected override void OnInitialized() => Movies.Changed += OnChanged;
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(28);
+
+    private int _index;
+    private int _leaving = -1;
+    private int _dir = 1;
+    private int _ticks; // conta as trocas; a barra de tempo usa como @key para recomeçar
+    private Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        Movies.Changed += OnChanged;
+        _timer = new Timer(_ => InvokeAsync(() => { Go(1); StateHasChanged(); }), null, Interval, Interval);
+    }
+
+    // Anda step (1 ou -1) com volta circular e recomeça a contagem da troca automática.
+    private void Go(int step)
+    {
+        var count = Movies.Snapshot?.Movies.Count ?? 0;
+        if (count < 2) return;
+
+        _leaving = Math.Min(_index, count - 1);
+        _index = (_leaving + step + count) % count;
+        _dir = step;
+        _ticks++;
+        _timer?.Change(Interval, Interval);
+    }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Movies.Changed -= OnChanged;
+    public void Dispose()
+    {
+        Movies.Changed -= OnChanged;
+        _timer?.Dispose();
+    }
 }
