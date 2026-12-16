@@ -406,6 +406,9 @@ a.track-title:hover { text-decoration: underline; }
 .containers-card { gap: 1rem; }
 .containers-card.level-crit .nas-icon { color: var(--crit); }
 .ct-summary { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+/* Em tela estreita os selos descem para a linha de baixo em vez de cobrir o título. */
+.containers-card .nas-head { flex-wrap: wrap; }
+.containers-card .nas-name { min-width: 8rem; }
 .status-idle { color: var(--muted); }
 
 .ct-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

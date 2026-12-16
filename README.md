@@ -14,6 +14,17 @@ O que mostra:
 - Spotify: música atual com anterior, pausar e próxima (conta Premium)
 - Widgets que podem ser arrastados e redimensionados (botão **Editar layout**)
 
+Rodando num servidor CasaOS:
+
+![Painel rodando em produção](docs/screenshots/producao.png)
+
+Modo demonstração (dados simulados), no computador e em tela estreita:
+
+<p>
+  <img src="docs/screenshots/desktop.png" alt="Painel no computador, dados simulados" width="62%">
+  <img src="docs/screenshots/celular.png" alt="Painel em tela estreita, dados simulados" width="30%">
+</p>
+
 Rodar no PC (desenvolvimento)
 -----------------------------
 
