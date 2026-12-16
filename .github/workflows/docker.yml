@@ -1,0 +1,49 @@
+# Publica a imagem em ghcr.io a cada push no main, para instalar no CasaOS só colando o casaos-compose.yml.
+# Igual ao deploy.ps1: compila com "dotnet publish" fora do Docker e o Dockerfile só copia o resultado.
+name: Imagem Docker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Compilar
+        run: |
+          dotnet publish src/CasaOSMon/CasaOSMon.csproj -c Release -o publish -p:UseAppHost=false
+          test -f publish/wwwroot/_framework/blazor.web.js || { echo "Faltou o blazor.web.js: a tela não atualizaria sozinha."; exit 1; }
+
+      # O RUN do Dockerfile roda também na imagem arm64, que precisa de emulação aqui.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/zezao1224/casaosmonitor:latest
+            ghcr.io/zezao1224/casaosmonitor:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Painel do homelab para CasaOS

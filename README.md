@@ -25,6 +25,17 @@ Modo demonstração (dados simulados), no computador e em tela estreita:
   <img src="docs/screenshots/celular.png" alt="Painel em tela estreita, dados simulados" width="30%">
 </p>
 
+Instalar no CasaOS (copiar e colar)
+-----------------------------------
+
+1. No CasaOS, abra a **App Store**, clique no **+** (canto superior direito) e em **Install a customized app**.
+2. Clique em **Import** e cole o conteúdo de [`casaos-compose.yml`](casaos-compose.yml).
+3. Ajuste a pasta do NAS (`/mnt/nas`) ou apague essas linhas se não tiver NAS. O Client ID do Spotify é opcional.
+4. Clique em **Install** e abra pelo ícone no painel (porta `8090`).
+
+A imagem `ghcr.io/zezao1224/casaosmonitor` é publicada a cada push no `main` (amd64 e arm64).
+Para atualizar, basta atualizar o app no CasaOS.
+
 Rodar no PC (desenvolvimento)
 -----------------------------
 
@@ -36,10 +47,10 @@ dotnet watch --project src/CasaOSMon
 
 Abra `http://localhost:5051`. Sem `/proc` (Windows), o painel usa dados simulados.
 
-Rodar no servidor
------------------
+Rodar no servidor a partir do código
+------------------------------------
 
-Precisa de Docker com Compose no servidor e acesso SSH a ele.
+Para testar mudanças sem esperar a imagem publicada. Precisa de Docker com Compose no servidor e acesso SSH a ele.
 
 1. Crie um arquivo `.env` na raiz do projeto (ele não vai para o Git):
 
@@ -69,7 +80,7 @@ Spotify (opcional)
 ------------------
 
 1. Crie um app em <https://developer.spotify.com/dashboard> com o Redirect URI `http://127.0.0.1:8888/callback` e a **Web API** marcada.
-2. Copie o Client ID para `SPOTIFY_CLIENT_ID` no `.env`.
+2. Copie o Client ID para `Monitor__Spotify__ClientId` no CasaOS (ou `SPOTIFY_CLIENT_ID` no `.env`, se usar o deploy).
 3. Em **User Management** do app, adicione o e-mail da sua conta do Spotify.
 4. Faça o deploy, clique em **Entrar com Spotify** no painel e autorize. A página seguinte dá erro de conexão:
    é o esperado. Copie o endereço dela (tem `?code=`) e cole no painel.

@@ -1,0 +1,71 @@
+# Para colar no CasaOS: App Store → "+" → Install a customized app → Import.
+# Ajuste as pastas marcadas antes de instalar (ou depois, no formulário do CasaOS).
+name: casaos-monitor
+
+services:
+  monitor:
+    image: ghcr.io/zezao1224/casaosmonitor:latest
+    container_name: casaos-monitor
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    environment:
+      TZ: America/Sao_Paulo
+      Monitor__DisplayName: CasaOS
+      # Disco extra além do sistema (o /DATA do CasaOS)
+      Monitor__Disks__1__Label: DATA
+      Monitor__Disks__1__Path: /host/data
+      # NAS: sem NAS, apague esta linha e o volume /host/nas abaixo
+      Monitor__Nas__Path: /host/nas
+      Monitor__Docker__Url: http://docker-proxy:2375
+      # Opcional: Client ID do app do Spotify (veja o README). Vazio = widget desligado
+      Monitor__Spotify__ClientId: ""
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /DATA:/host/data:ro
+      - /mnt/nas:/host/nas:ro,rslave # troque /mnt/nas pela pasta do seu NAS
+      - /etc/localtime:/etc/localtime:ro
+      - monitor-data:/app/data # sessão do Spotify
+    networks:
+      - default
+      - docker-api
+    depends_on:
+      - docker-proxy
+
+  # Só deixa o monitor consultar containers; nada de criar, parar ou apagar.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: casaos-monitor-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+
+volumes:
+  monitor-data:
+
+networks:
+  docker-api:
+    internal: true
+
+x-casaos:
+  main: monitor
+  port_map: "8090"
+  index: /
+  category: Utilities
+  author: Zezao1224
+  architectures:
+    - amd64
+    - arm64
+  title:
+    en_us: CasaOS Monitor
+  tagline:
+    en_us: Painel do homelab
+  description:
+    en_us: CPU, memória, discos, NAS, containers e Spotify numa tela só.
+  icon: https://raw.githubusercontent.com/Zezao1224/CasaOsMonitor/main/docs/icon.png
