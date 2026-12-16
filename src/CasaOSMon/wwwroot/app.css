@@ -107,6 +107,57 @@ h1:focus { outline: none; }
     cursor: nwse-resize;
     pointer-events: none;
 }
+/* × que tira o widget do painel (só no modo de edição) */
+.layout-editing .widget > .widget-remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.widget-remove:hover { background: var(--crit); }
+
+/* Menu "+ Widget": lista os widgets que estão fora do painel */
+.widget-menu { position: relative; }
+.widget-menu > summary { list-style: none; }
+.widget-menu > summary::-webkit-details-marker { display: none; }
+.widget-menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + .35rem);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 12rem;
+    padding: .35rem;
+    background: var(--surface);
+    border: 1px solid var(--surface-2);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 30px rgb(0 0 0 / .45);
+    color: var(--muted);
+    font-size: .8rem;
+}
+.widget-menu-list button {
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    padding: .4rem .6rem;
+    cursor: pointer;
+}
+.widget-menu-list button:hover { background: var(--surface-2); }
+
 .widget-dragging { z-index: 10; cursor: grabbing !important; opacity: .92; }
 .widget-dragging > .card { box-shadow: 0 16px 40px rgb(0 0 0 / .5); }
 

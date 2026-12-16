@@ -1,0 +1,16 @@
+@* Moldura de um widget da grade. layout.js usa Id para guardar ordem, tamanho e se está na tela;
+   Title é o nome que aparece no menu "+ Widget".
+   Full = ocupa a linha inteira por padrão; FillRow = ocupa o resto da linha. *@
+<div class="widget" data-widget="@Id" data-title="@Title" data-full="@Full" data-fill-row="@FillRow">
+    <button type="button" class="widget-remove layout-only-editing" data-layout-action="remove"
+            title="Tirar do painel">×</button>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public bool Full { get; set; }
+    [Parameter] public bool FillRow { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

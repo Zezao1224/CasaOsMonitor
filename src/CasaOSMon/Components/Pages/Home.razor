@@ -22,8 +22,13 @@
             <span class="badge">Dados simulados</span>
         }
         @* Sem @onclick: quem trata é o layout.js (data-layout-action), tudo no navegador. *@
+        <details class="widget-menu layout-only-editing">
+            <summary class="layout-btn" data-layout-action="menu">+ Widget</summary>
+            @* layout.js preenche com os widgets que foram tirados do painel. *@
+            <div class="widget-menu-list" data-widget-menu></div>
+        </details>
         <button type="button" class="layout-btn layout-only-editing" data-layout-action="reset"
-                title="Volta a ordem e os tamanhos originais">Restaurar padrão</button>
+                title="Volta todos os widgets, a ordem e os tamanhos originais">Restaurar padrão</button>
         <button type="button" class="layout-btn" data-layout-action="toggle">
             <span class="layout-only-idle">Editar layout</span>
             <span class="layout-only-editing">Concluir</span>
@@ -32,7 +37,7 @@
 </header>
 <p class="layout-hint layout-only-editing">
     Arraste um widget para mudar o lugar. Puxe o canto inferior direito para mudar o tamanho.
-    Fica salvo neste navegador.
+    O × tira o widget do painel; "+ Widget" põe de volta. Fica salvo neste navegador.
 </p>
 
 @if (_snap is null)
@@ -41,62 +46,61 @@
 }
 else
 {
-    @* Cada widget fica num .widget com um id fixo (data-widget). layout.js usa esse id para guardar,
-       no navegador, a ordem e o tamanho escolhidos no modo "Editar layout".
-       data-full = ocupa a linha inteira por padrão; data-fill-row = ocupa o resto da linha. *@
+    @* Lista de widgets do painel: para criar um novo, acrescente um <Widget Id="..." Title="..."> aqui.
+       Id fixo: é com ele que layout.js guarda, no navegador, ordem, tamanho e se o widget está na tela. *@
     <section class="grid" data-layout>
-        <div class="widget" data-widget="cpu" data-full>
+        <Widget Id="cpu" Title="CPU" Full>
             <CpuCard Snap="_snap"
                      TotalHistory="_cpuHistory"
                      CoresHistory="_coresHistory"
                      HistoryCapacity="Store.Capacity" />
-        </div>
+        </Widget>
 
-        <div class="widget" data-widget="mem">
+        <Widget Id="mem" Title="Memória">
             <MetricCard Title="Memória"
                         Percent="_snap.MemPercent"
                         Detail="@($"{Format.Bytes(_snap.MemUsedBytes)} de {Format.Bytes(_snap.MemTotalBytes)}")"
                         History="_memHistory"
                         HistoryCapacity="Store.Capacity" />
-        </div>
+        </Widget>
 
         @if (_snap.SwapTotalBytes > 0)
         {
-            <div class="widget" data-widget="swap">
+            <Widget Id="swap" Title="Swap">
                 <MetricCard Title="Swap"
                             Percent="_snap.SwapPercent"
                             Detail="@($"{Format.Bytes(_snap.SwapUsedBytes)} de {Format.Bytes(_snap.SwapTotalBytes)}")"
                             WarnAt="50" CriticalAt="80" />
-            </div>
+            </Widget>
         }
 
         @foreach (var disk in _snap.Disks)
         {
-            <div class="widget" data-widget="@($"disk:{disk.Path}")" @key="disk.Path">
+            <Widget Id="@($"disk:{disk.Path}")" Title="@($"Disco · {disk.Label}")" @key="disk.Path">
                 <MetricCard Title="@($"Disco · {disk.Label}")"
                             Percent="disk.Percent"
                             Error="@disk.Error"
                             Detail="@($"{Format.Bytes(disk.UsedBytes)} de {Format.Bytes(disk.TotalBytes)} · {Format.Bytes(disk.FreeBytes)} livres")"
                             WarnAt="80" CriticalAt="90" />
-            </div>
+            </Widget>
         }
 
-        <div class="widget" data-widget="spotify" data-fill-row>
+        <Widget Id="spotify" Title="Spotify" FillRow>
             <SpotifyCard />
-        </div>
+        </Widget>
 
         @if (_nas is not null)
         {
-            <div class="widget" data-widget="nas" data-full>
+            <Widget Id="nas" Title="NAS" Full>
                 <NasCard Nas="_nas" Throughput="_nasThroughput" HistoryCapacity="Store.Capacity" />
-            </div>
+            </Widget>
         }
 
         @if (Store.Containers is { } containers)
         {
-            <div class="widget" data-widget="containers" data-full>
+            <Widget Id="containers" Title="Containers" Full>
                 <ContainersPanel Snapshot="containers" />
-            </div>
+            </Widget>
         }
     </section>
 }

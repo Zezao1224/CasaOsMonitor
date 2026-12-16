@@ -4,7 +4,7 @@
 // (order, grid-column, height), que o Blazor não controla. Assim a página continua
 // atualizando a cada 5 s sem desfazer o layout.
 //
-// Cada .widget tem data-widget="id". Padrões quando a pessoa não mudou o tamanho:
+// Cada .widget tem data-widget="id" e data-title="nome no menu + Widget". Padrões quando a pessoa não mudou o tamanho:
 //   data-full     → ocupa a linha inteira
 //   data-fill-row → ocupa o que sobrar da linha onde caiu (Spotify)
 //   nenhum        → uma coluna
@@ -18,9 +18,9 @@
     function load() {
         try {
             const s = JSON.parse(localStorage.getItem(KEY));
-            if (s?.order && s?.sizes) return s;
+            if (s?.order && s?.sizes) return { hidden: [], ...s };
         } catch { }
-        return { order: [], sizes: {} };
+        return { order: [], sizes: {}, hidden: [] }; // hidden = widgets que a pessoa tirou do painel
     }
 
     const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -46,6 +46,7 @@
         for (const w of widgets()) {
             const size = state.sizes[w.dataset.widget] || {};
             w.style.order = order.indexOf(w.dataset.widget);
+            w.style.display = state.hidden.includes(w.dataset.widget) ? "none" : "";
             w.style.height = size.height ? `${size.height}px` : "";
             w.classList.toggle("widget-sized", !!size.height);
             w.style.gridColumn = size.span ? `span ${Math.min(size.span, cols.count)}`
@@ -60,23 +61,50 @@
         }
     }
 
-    // ---------- botões "Editar layout" e "Restaurar padrão" ----------
+    // ---------- botões "Editar layout", "+ Widget", × e "Restaurar padrão" ----------
 
     document.addEventListener("click", e => {
-        const action = e.target.closest("[data-layout-action]")?.dataset.layoutAction;
+        const button = e.target.closest("[data-layout-action]");
+        const action = button?.dataset.layoutAction;
         if (action === "toggle") document.documentElement.classList.toggle("layout-editing");
-        if (action === "reset" && confirm("Voltar a ordem e os tamanhos originais dos widgets?")) {
-            state = { order: [], sizes: {} };
+        if (action === "menu") fillMenu();
+        if (action === "remove") {
+            state.hidden.push(button.closest("[data-widget]").dataset.widget);
+            save();
+            apply();
+        }
+        if (action === "add") {
+            state.hidden = state.hidden.filter(id => id !== button.dataset.id);
+            save();
+            apply();
+            button.closest("details").open = false;
+        }
+        if (action === "reset" && confirm("Voltar todos os widgets, a ordem e os tamanhos originais?")) {
+            state = { order: [], sizes: {}, hidden: [] };
             save();
             apply();
         }
     });
 
+    // Lista no menu "+ Widget" os widgets que estão fora do painel.
+    function fillMenu() {
+        const list = document.querySelector("[data-widget-menu]");
+        list.replaceChildren(...widgets().filter(w => state.hidden.includes(w.dataset.widget)).map(w => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.dataset.layoutAction = "add";
+            b.dataset.id = w.dataset.widget;
+            b.textContent = w.dataset.title;
+            return b;
+        }));
+        if (!list.children.length) list.textContent = "Todos os widgets já estão no painel.";
+    }
+
     // ---------- arrastar e redimensionar ----------
 
     document.addEventListener("pointerdown", e => {
         const w = e.target.closest("[data-widget]");
-        if (!w || busy || e.button !== 0 || !document.documentElement.classList.contains("layout-editing")) return;
+        if (!w || busy || e.button !== 0 || e.target.closest("[data-layout-action]") || !document.documentElement.classList.contains("layout-editing")) return;
         e.preventDefault();
         w.setPointerCapture(e.pointerId);
         const r = w.getBoundingClientRect();
