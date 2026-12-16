@@ -27,6 +27,9 @@ services:
       # Spotify: Client ID do app criado em developer.spotify.com (vem do .env)
       Monitor__Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
       Monitor__Spotify__TokenFile: /app/data/spotify.json
+      # Filmes: token do TMDB e lista opcional (vêm do .env; vazio = widget desligado / populares)
+      Monitor__Tmdb__Token: ${TMDB_TOKEN:-}
+      Monitor__Tmdb__ListId: ${TMDB_LIST_ID:-}
     depends_on:
       - docker-proxy
     networks:

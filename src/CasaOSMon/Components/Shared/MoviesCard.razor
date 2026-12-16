@@ -1,0 +1,60 @@
+@using CasaOSMon.Movies
+@implements IDisposable
+@inject MoviesService Movies
+
+<article class="card movies-card">
+    <header class="movies-head">
+        <span class="movies-icon">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
+            </svg>
+        </span>
+        <span class="card-title">Filmes</span>
+    </header>
+
+    @if (Movies.Snapshot is not { } snap)
+    {
+        <p class="card-detail">Carregando filmes…</p>
+    }
+    else if (snap.Error is not null)
+    {
+        <p class="card-error">@snap.Error</p>
+    }
+    else if (snap.Movies.Count == 0)
+    {
+        <p class="card-detail">Nenhum filme nesta lista.</p>
+    }
+    else
+    {
+        @* Faixa com rolagem lateral; se o card ganhar altura fixa (Editar layout), vira grade. *@
+        <ul class="movie-grid">
+            @foreach (var m in snap.Movies)
+            {
+                <li class="movie" title="@m.Title">
+                    <div class="poster">
+                        <span aria-hidden="true">🎬</span>
+                        @if (m.PosterUrl is not null)
+                        {
+                            @* Pôster quebrado: some e aparece o placeholder que está atrás. *@
+                            <img src="@m.PosterUrl" alt="" loading="lazy" onerror="this.remove()" />
+                        }
+                    </div>
+                    <span class="movie-title">@m.Title</span>
+                    <span class="movie-meta">@m.Year · ★ @m.Rating.ToString("0.0")</span>
+                </li>
+            }
+        </ul>
+    }
+
+    <p class="movies-credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+</article>
+
+@code {
+    protected override void OnInitialized() => Movies.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Movies.Changed -= OnChanged;
+}

@@ -29,6 +29,19 @@ public sealed class MonitorOptions
     public DockerOptions Docker { get; set; } = new();
 
     public SpotifyOptions Spotify { get; set; } = new();
+
+    public TmdbOptions Tmdb { get; set; } = new();
+}
+
+public sealed class TmdbOptions
+{
+    /// <summary>"API Read Access Token" do TMDB (Settings → API). Vazio = widget desligado. É segredo.</summary>
+    public string Token { get; set; } = "";
+
+    /// <summary>ID de uma lista do TMDB. Vazio = filmes populares.</summary>
+    public string ListId { get; set; } = "";
+
+    public int RefreshMinutes { get; set; } = 30;
 }
 
 public sealed class SpotifyOptions

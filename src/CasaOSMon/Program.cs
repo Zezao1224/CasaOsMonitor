@@ -2,6 +2,7 @@ using System.Globalization;
 using CasaOSMon.Components;
 using CasaOSMon.Monitoring;
 using CasaOSMon.Monitoring.Docker;
+using CasaOSMon.Movies;
 using CasaOSMon.Spotify;
 
 // Usado pelo HEALTHCHECK do Docker (a imagem não tem curl): consulta /healthz e sai.
@@ -74,6 +75,11 @@ else
     builder.Services.AddSingleton<ISpotifyPlayer>(sp => sp.GetRequiredService<SpotifyService>());
     builder.Services.AddHostedService(sp => sp.GetRequiredService<SpotifyService>());
 }
+
+// Filmes (TMDB): sem token fica desligado, exceto no modo simulado, que mostra filmes de demonstração.
+builder.Services.AddHttpClient(MoviesService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton(sp => ActivatorUtilities.CreateInstance<MoviesService>(sp, simulate));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MoviesService>());
 
 builder.Services.AddHostedService<MetricsCollector>();
 builder.Services.AddHostedService<NasMonitor>();

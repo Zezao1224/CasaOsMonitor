@@ -12,6 +12,7 @@ O que mostra:
 - NAS (SMB/CIFS): capacidade, leitura/escrita e latência
 - Containers Docker: rodando, parados ou com problema, com CPU e RAM
 - Spotify: música atual com anterior, pausar e próxima (conta Premium)
+- Filmes do TMDB: populares ou de uma lista, com pôster, ano e nota
 - Widgets que podem ser arrastados e redimensionados (botão **Editar layout**)
 
 Rodando num servidor CasaOS:
@@ -30,7 +31,7 @@ Instalar no CasaOS (copiar e colar)
 
 1. No CasaOS, abra a **App Store**, clique no **+** (canto superior direito) e em **Install a customized app**.
 2. Clique em **Import** e cole o conteúdo de [`casaos-compose.yml`](casaos-compose.yml).
-3. Ajuste a pasta do NAS (`/mnt/nas`) ou apague essas linhas se não tiver NAS. O Client ID do Spotify é opcional.
+3. Ajuste a pasta do NAS (`/mnt/nas`) ou apague essas linhas se não tiver NAS. O Client ID do Spotify e o token do TMDB são opcionais.
 4. Clique em **Install** e abra pelo ícone no painel (porta `8090`).
 
 A imagem `ghcr.io/zezao1224/casaosmonitor` é publicada a cada push no `main` (amd64 e arm64).
@@ -61,6 +62,9 @@ Para testar mudanças sem esperar a imagem publicada. Precisa de Docker com Comp
    NAS_LABEL=NAS
    # Opcional: Client ID do app do Spotify. Vazio = widget desligado
    SPOTIFY_CLIENT_ID=
+   # Opcional: token do TMDB (widget de filmes) e ID de uma lista. Vazio = desligado / populares
+   TMDB_TOKEN=
+   TMDB_LIST_ID=
    ```
 
 2. Confira as pastas montadas no `docker-compose.yml` (`/DATA`, `/mnt/Storage1`) e ajuste para os discos do seu servidor.
@@ -86,3 +90,21 @@ Spotify (opcional)
    é o esperado. Copie o endereço dela (tem `?code=`) e cole no painel.
 
 O login fica salvo no servidor e só precisa ser feito uma vez.
+
+Filmes do TMDB (opcional)
+-------------------------
+
+1. Crie uma conta em <https://www.themoviedb.org> e abra **Settings → API** (peça acesso à API, se ainda não tiver).
+2. Copie o **API Read Access Token** (o token longo, não a "API Key") para `Monitor__Tmdb__Token` no CasaOS
+   (ou `TMDB_TOKEN` no `.env`, se usar o deploy). Ele é secreto: não coloque em arquivo do Git.
+3. Opcional: para mostrar uma lista sua, coloque o número dela (o de `themoviedb.org/list/<número>`)
+   em `Monitor__Tmdb__ListId` (ou `TMDB_LIST_ID`). Vazio = filmes populares.
+
+O painel busca os filmes a cada 30 minutos. Sem token o widget não aparece (no modo simulado, mostra filmes de demonstração).
+Para testar no PC com um token de verdade, sem gravá-lo no projeto:
+
+```powershell
+$env:Monitor__Tmdb__Token = "<seu token>"; dotnet run --project src/CasaOSMon
+```
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.

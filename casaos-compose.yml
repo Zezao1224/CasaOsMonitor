@@ -20,6 +20,10 @@ services:
       Monitor__Docker__Url: http://docker-proxy:2375
       # Opcional: Client ID do app do Spotify (veja o README). Vazio = widget desligado
       Monitor__Spotify__ClientId: ""
+      # Opcional: token do TMDB para o widget de filmes (veja o README). Vazio = widget desligado
+      Monitor__Tmdb__Token: ""
+      # Opcional: ID de uma lista do TMDB. Vazio = filmes populares
+      Monitor__Tmdb__ListId: ""
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
