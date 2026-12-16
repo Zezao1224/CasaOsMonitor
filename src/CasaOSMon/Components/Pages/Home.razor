@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject MetricsStore Store
 @inject Microsoft.Extensions.Options.IOptions<MonitorOptions> Options
+@inject CasaOSMon.Movies.MoviesService Movies
 
 <PageTitle>@Options.Value.DisplayName · Monitor</PageTitle>
 
@@ -89,6 +90,13 @@ else
         {
             <div class="widget" data-widget="nas" data-full>
                 <NasCard Nas="_nas" Throughput="_nasThroughput" HistoryCapacity="Store.Capacity" />
+            </div>
+        }
+
+        @if (Movies.Enabled)
+        {
+            <div class="widget" data-widget="movies" data-full>
+                <MoviesCard />
             </div>
         }
 
